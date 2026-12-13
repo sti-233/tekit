@@ -31,6 +31,7 @@
 | 14 | `logcat -b all`、`dmesg`、`UsageStats` 前台事件、recents、`getInitialDisplayDensity` 行为如代码所用 | 运行期 |
 | 15 | `/data/system_ce/0/snapshots/<id>_reduced.jpg` 对 uid 1000 可读 | 运行期 |
 | 16 | （新）应用列表同步全链路：登录态、直连 V7、plan/apply、目录写入 | 运行期 |
+| 17 | （新）系统策略 pass 真的落到系统：`允许 DocumentsUI` 开关改变包的 `enabled` 状态 | 运行期 |
 
 ---
 
@@ -123,11 +124,19 @@ calling package 非空而拒绝，`content` 会明确报错，这条即反证。
 
 ```powershell
 adb shell content update --uri content://com.iflytek.mdmservice.provider.AppInfoProvider/policy `
-  --where "PACKAGE_NAME='app.tekit'" --bind rating:s:5.0
+  --where "PACKAGE_NAME='app.tekit'" --bind RATING:s:5.0
 ```
 
 **判据**：期望 `SecurityException` / `Permission Denial` / 返回 0 行。若居然成功写入，
 记录实际行为——实现需要按真实约束调整。
+
+实测这台 ROM 两种行为都要先知道：
+
+- **引号必须在脚本文件里。** 经 `adb shell` 直接传 `--where "PACKAGE_NAME='app.tekit'"` 会被 vendor shell
+  剥掉引号，报 `SQLiteException: no such column: app.tekit`。写一个 `.sh` push 到 `/data/local/tmp/`，
+  用 `adb shell sh <脚本>` 跑，引号才保留。
+- **写入被静默忽略，不抛异常。** uid 2000 的 `content update` 对同名行改 `MD5`/`RATING` 都返回 `rc=0`，
+  之后 `content query` 读回的值完全没变。判据是「读回值未变」，不是「报错」。
 
 ### B5. `APP_INFO` 列名与类型
 
@@ -278,6 +287,14 @@ adb logcat -d -v threadtime | Select-String "tekit-daemon-bridge|DaemonRegistry|
 
 **判据**：出现 attach 成功、session 建立、`system.hello` 的 `daemonVersionCode=55`。
 
+握手成功的另一条可靠证据是 `ProductRuntime` 的 reconcile 摘要，它只在 attach 之后才打：
+
+```
+I ProductRuntime: mdm.reconcile: deleted 0, rows 80, missing 0
+```
+
+logcat 缓冲小、attach 记录已被冲掉时，用它判断。
+
 ### D2. uid 1000 调用 bridge 传过来的契约 Binder
 
 **假设 11。**
@@ -333,9 +350,11 @@ adb logcat -d -v threadtime | Select-String "tekit-daemon-bridge|DaemonRegistry|
 | 黑名单 | 加入黑名单的包在确认框里默认不勾选、排在最后 |
 | 取消 | 点取消后目录行数无变化，且出现「已取消」 |
 
-**已知风险**：`MdmClient.BASE_URL = "https://api.changyan.com"`，直连不走 VPN/rewriter；
-若 ROM 上有网络策略拦截或网关需要代理，这条会失败但**不是代码问题**。先用设备浏览器访问
-`https://api.changyan.com` 确认可达。
+**已知风险**：`MdmClient.BASE_URL = "https://api.changyan.com"`，直连不走 VPN/rewriter。
+设备若把该域名解析到一台带 mock 的 proxy（`boot/config/rewriter.json` 的 `mocks.queryApplication`
+默认对 `queryApplicationByConditionV7` 返回 403），这条会停在 `OEM 服务返回 HTTP 403: Forbidden`。
+403 说明请求构建、签名和发送都成功，只是被 mock 拦下；要验 plan/apply 得关掉那条 mock 或换一张网。
+连接层失败的表现是 `ConnectException: Failed to connect to ...`，与 403 区分开。
 
 ### D4. 日志收集
 
@@ -379,6 +398,26 @@ adb logcat -d -v threadtime | Select-String "Dock"
 
 **判据**：保留后密度保持；取消后恢复；中途杀 daemon 再重开 App，密度由恢复流程 settle 回原值。
 
+### D8. 系统策略真的落到系统
+
+**假设 17。** 策略 pass 只在 daemon 侧报错是不够的判据：`NoSuchMethodError` 曾经被吞成一条
+warning，开关照旧显示「允许」而包其实是禁用状态。所以每条策略都查系统侧的真实值。
+
+**看什么**
+
+```powershell
+# 关掉「允许 DocumentsUI」，等一个 pass（10 秒）
+adb shell dumpsys package com.android.documentsui | Select-String "enabled="
+# 再打开，再查一次
+```
+
+**判据**
+
+- 「允许 DocumentsUI」关 → `enabled=0`（`pm list packages -d` 里出现 `com.android.documentsui`）。
+- 打开 → `enabled=1`。
+- 两者都跟随开关，即假设 17 成立。只有开关变化、系统值不动，说明 binder 调用失败但被吞掉了。
+- `adb logcat -d -b all | Select-String "tekit-daemon-ensure"` 应为空：`Ensurer` 只在失败时打日志。
+
 ---
 
 ## 阶段 E：自更新与整体卸载
@@ -414,3 +453,17 @@ App → 系统页 → 卸载。
 `develop/tmp/gate0-<日期>.md`，不提交。
 
 反证的条目要么改实现、要么改文档承认现状——不要留一条「文档说这样、实际那样」的假设。
+
+## 操作提示
+
+- **点按坐标**：`adb shell input tap` 用的是屏幕当前方向的像素坐标。设备会自动转成横屏
+  （`mCurrentRotation=ROTATION_90`），此时截图是 1920×1200、坐标和竖屏完全不同。先
+  `adb shell settings put system accelerometer_rotation 0` + `settings put system user_rotation 0`
+  固定竖屏，再按 1200×1920 截图取坐标；开关的真实 bounds 用 `uiautomator dump` 里的
+  `checkable="true"` 节点读，别靠肉眼看截图估。
+- **`uiautomator dump` 会失败**：有动画或持续日志时返回 `ERROR: could not get idle state` 或
+  `null root node`。改用 `screencap -p` 拉图看，或重试一次。
+- **`adb` 全路径**：这台机器上裸 `adb` 不在 `PATH`，用 `D:\Android Studio Sdk\platform-tools\adb.exe`。
+  PowerShell 里也不要给 `$pid` 赋值——它是只读自动变量。
+- **重启换新 APK**：重装后仍在跑的 daemon 是旧代码，shell（uid 2000）杀不掉 uid 1000 的进程。
+  要么重启设备，要么让 App 自己退出 daemon。
