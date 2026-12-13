@@ -116,33 +116,25 @@ internal class Packages(private val manager: IPackageManager) {
     fun setApplicationEnabledSetting(packageName: String, newState: Int, flags: Int = 0) {
         requirePackageName(packageName)
         binderCall("set $packageName enabled state to $newState") {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                manager.setApplicationEnabledSetting(
-                    packageName,
-                    newState,
-                    flags,
-                    Endpoints.USER_ID,
-                    CALLING_PACKAGE,
-                )
-            } else {
-                manager.setApplicationEnabledSetting(packageName, newState, flags, Endpoints.USER_ID)
-            }
+            manager.setApplicationEnabledSetting(
+                packageName,
+                newState,
+                flags,
+                Endpoints.USER_ID,
+                CALLING_PACKAGE,
+            )
         }
     }
 
     fun setComponentEnabledSetting(component: ComponentName, newState: Int, flags: Int = 0) {
         binderCall("set $component enabled state to $newState") {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                manager.setComponentEnabledSetting(
-                    component,
-                    newState,
-                    flags,
-                    Endpoints.USER_ID,
-                    CALLING_PACKAGE,
-                )
-            } else {
-                manager.setComponentEnabledSetting(component, newState, flags, Endpoints.USER_ID)
-            }
+            manager.setComponentEnabledSetting(
+                component,
+                newState,
+                flags,
+                Endpoints.USER_ID,
+                CALLING_PACKAGE,
+            )
         }
     }
 
