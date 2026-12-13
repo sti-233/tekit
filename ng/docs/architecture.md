@@ -296,8 +296,10 @@ The App-side application list
 MITM; 4 MiB compressed / 16 MiB decompressed), normalises up to 1024 entries and uploads one gzip
 payload as `mdm.appListPlan`, then re-uploads the same list for `mdm.appListApply`. Plan is
 read-only and computed against the current catalogue; apply recomputes it and executes only the
-selected `(package, change)` keys, always re-asserting the self row. Plan/apply are implemented and
-reachable from `ProductRuntime`, but no Compose screen calls them yet.
+selected `(package, change)` keys, always re-asserting the self row. The Apps screen's
+"更新系统应用" action drives them: it fetches, opens [`AppListReviewDialog`](../app/src/main/kotlin/app/tekit/ui/AppListReviewDialog.kt)
+to pick the changes (packages on `appListBlocklist` start unselected and come last), and applies the
+selection. A plan with no changes is applied without a review, because there is nothing to pick.
 
 ## VPN, rewriter and proxy
 
@@ -384,7 +386,8 @@ Compose shell [`TekitApp`](../app/src/main/kotlin/app/tekit/ui/TekitApp.kt):
 - full-screen details `Logs`, `Proxy` (metacubexd) and `Config` (mihomo profile editor) above the
   tabs;
 - `Status`: daemon/session/version, four permission gates, activation, last error;
-- `Apps`: managed packages, APK install, uninstall; no MDM application-list UI;
+- `Apps`: managed packages, APK install, uninstall, and the MDM application-list sync with its
+  change review and blocklist;
 - `Network`: VPN start/stop (system consent), state, controller/secret when running, dashboard
   entry, config editor, kernel reload;
 - `System`: USB/DocumentsUI/Bluetooth/VPN-consent policy, process lookup, telemetry/local policy and
@@ -467,8 +470,6 @@ Toolchain: AGP 9.5.3, Kotlin 2.5.0, Gradle 9.9.3, `compileSdk 37` (`compileSdkMi
 
 - No on-device validation yet: `ng` has JVM unit tests only (no `androidTest`), and every Gate 0
   probe in [bootstrap.md](bootstrap.md#gate-0-unverified) is still open.
-- The MDM application-list flow has no UI: `mdm.appListPlan`/`mdm.appListApply` and `AppListSync`
-  exist, but no Compose screen calls them.
 - R8 stays off until a signed release APK is verified on a device; `app/proguard-rules.pro` holds
   the keep rules for that pass.
 - The task snapshot path `/data/system_ce/0/snapshots/<id>_reduced.jpg` is read directly and is

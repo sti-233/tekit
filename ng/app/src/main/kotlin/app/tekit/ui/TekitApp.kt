@@ -286,6 +286,8 @@ internal fun TekitApp(runtime: ProductRuntime) {
                                 busy = ui.busy,
                                 onInstall = { filePickerTarget = FilePickerTarget.Install },
                                 onUninstall = ui::uninstall,
+                                onUpdateAppList = ui::updateAppList,
+                                appList = ui.appList,
                             )
                             Destination.Network -> NetworkScreen(
                                 vpnState = vpnState,
@@ -364,6 +366,16 @@ internal fun TekitApp(runtime: ProductRuntime) {
                     Text(stringResource(R.string.got_it))
                 }
             },
+        )
+    }
+    (ui.appList as? AppListState.Review)?.let { review ->
+        AppListReviewDialog(
+            plan = review.plan,
+            blocklist = review.blocklist,
+            blocklistError = review.blocklistError,
+            onSaveBlocklist = ui::saveAppListBlocklist,
+            onConfirm = ui::confirmAppList,
+            onDismiss = ui::dismissAppList,
         )
     }
 }

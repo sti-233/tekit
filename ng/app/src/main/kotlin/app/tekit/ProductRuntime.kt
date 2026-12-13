@@ -223,6 +223,14 @@ class ProductRuntime(
 
     private val mutableSnapshot = MutableStateFlow(snapshot)
 
+    /**
+     * Persists the application-list blocklist, which only decides what a review leaves unchecked.
+     * Blocking I/O; the caller runs this off the main thread.
+     */
+    fun setAppListBlocklist(packages: Collection<String>) {
+        updateState { state -> state.copy(appListBlocklist = packages.distinct().sorted()) }
+    }
+
     /** The published [Snapshot] as a flow; Compose collects this and the listener API stays as is. */
     val snapshotFlow: StateFlow<Snapshot> = mutableSnapshot.asStateFlow()
 

@@ -348,4 +348,27 @@
     <string name="msg_teardown_needs_daemon">daemon 未连接，无法卸载</string>
     <string name="msg_teardown_running">正在卸载 tekit…</string>
     <string name="apk_open_failed">无法打开 %1$s</string>
+
+    <string name="applist_title">更新系统应用</string>
+    <string name="applist_action">获取并预览变更</string>
+    <string name="applist_summary_hint">从 OEM 服务器读取应用列表，与设备上的 MDM 目录比较后按需写入。计划阶段不写任何数据。</string>
+    <string name="applist_planning">正在获取…</string>
+    <string name="applist_applying">正在写入…</string>
+    <string name="applist_summary">共 %1$d 个应用，待变更 %2$d 项。勾选要应用的变更，未勾选的保持不变。</string>
+    <string name="applist_select_all">全选</string>
+    <string name="applist_select_none">全不选</string>
+    <string name="applist_insert">新增 %1$d</string>
+    <string name="applist_update">更新 %1$d</string>
+    <string name="applist_delete">删除 %1$d</string>
+    <string name="applist_blocked">黑名单（默认不应用）</string>
+    <string name="applist_manage_blocklist">管理黑名单</string>
+    <string name="applist_apply">应用所选</string>
+    <string name="applist_cancelled">已取消，系统应用没有变化</string>
+    <string name="applist_empty">没有需要变更的系统应用</string>
+    <string name="applist_synced">系统应用已更新：新增 %1$d、更新 %2$d、删除 %3$d</string>
+    <string name="applist_needs_daemon">daemon 未连接，无法更新系统应用</string>
+    <string name="applist_blocklist_title">管理黑名单</string>
+    <string name="applist_blocklist_hint">勾选的应用加入黑名单：它们的变更默认不勾选，排在最后。</string>
+    <string name="applist_blocklist_save">保存</string>
+    <string name="applist_blocklist_failed">保存黑名单失败：%1$s</string>
 </resources>

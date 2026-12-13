@@ -13,7 +13,11 @@ import app.tekit.R
 import app.tekit.logs.LogItem
 import app.tekit.logs.LogKind
 import app.tekit.logs.LogText
+import app.tekit.protocol.AppListChangeKey
+import app.tekit.protocol.AppListPlan
 import app.tekit.protocol.Endpoints
+import app.tekit.protocol.ErrorCode
+import app.tekit.protocol.RpcError
 import app.tekit.protocol.RpcException
 import app.tekit.protocol.TeardownResult
 import app.tekit.protocol.describe
@@ -35,6 +39,26 @@ internal data class DensityTrial(
     val percent: Int,
     val previousDensity: Int,
 )
+
+/** The application-list sync as the Apps screen shows it. */
+internal sealed interface AppListState {
+    data object Idle : AppListState
+
+    /** Fetching the OEM list and uploading it for a plan. */
+    data object Planning : AppListState
+
+    /** Waiting for the user to pick the changes; [blocklistError] is the last failed save. */
+    data class Review(
+        val plan: AppListPlan,
+        val blocklist: List<String>,
+        val blocklistError: RpcError? = null,
+    ) : AppListState
+
+    data object Applying : AppListState
+}
+
+internal val AppListState.running: Boolean
+    get() = this is AppListState.Planning || this is AppListState.Applying || this is AppListState.Review
 
 /**
  * The Compose-side owner of transient screen state and of every user action.
@@ -70,6 +94,9 @@ internal class TekitUiState(
         private set
 
     var teardownFailures by mutableStateOf<TeardownResult?>(null)
+        private set
+
+    var appList by mutableStateOf<AppListState>(AppListState.Idle)
         private set
 
     fun onDaemonConnectionChanged(connected: Boolean) {
@@ -449,6 +476,106 @@ internal class TekitUiState(
 
     fun dismissTeardownFailures() {
         teardownFailures = null
+    }
+
+    /**
+     * The "更新系统应用" action: fetches the OEM list, uploads it for `mdm.appListPlan` and opens the
+     * review. A plan without changes is applied immediately, because there is nothing to pick.
+     */
+    fun updateAppList() {
+        if (busy || appList.running) return
+        if (!runtime.daemonConnected) {
+            showMessage(context.getString(R.string.applist_needs_daemon))
+            return
+        }
+        busy = true
+        appList = AppListState.Planning
+        scope.launch {
+            var plan: AppListPlan? = null
+            try {
+                plan = withContext(Dispatchers.IO) { runtime.appListPlan() }
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                showMessage(failure.message ?: context.getString(R.string.applist_needs_daemon))
+            } finally {
+                busy = false
+            }
+            val planned = plan ?: run {
+                appList = AppListState.Idle
+                return@launch
+            }
+            if (planned.entries.isEmpty()) {
+                applyAppList(planned, emptyList())
+            } else {
+                appList = AppListState.Review(planned, runtime.state.appListBlocklist)
+            }
+        }
+    }
+
+    /** Saves [packages] as the blocklist while the review stays open. */
+    fun saveAppListBlocklist(packages: Set<String>) {
+        if (appList !is AppListState.Review) return
+        scope.launch {
+            val failure = try {
+                withContext(Dispatchers.IO) { runtime.setAppListBlocklist(packages) }
+                null
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                RpcError(
+                    ErrorCode.INTERNAL,
+                    context.getString(
+                        R.string.applist_blocklist_failed,
+                        error.describe(),
+                    ),
+                )
+            }
+            val current = appList as? AppListState.Review ?: return@launch
+            appList = current.copy(
+                blocklist = runtime.state.appListBlocklist,
+                blocklistError = failure,
+            )
+        }
+    }
+
+    /** Applies the [selected] entries of the open review. */
+    fun confirmAppList(selected: Set<AppListChangeKey>) {
+        val review = appList as? AppListState.Review ?: return
+        applyAppList(review.plan, selected.toList())
+    }
+
+    /** Closes the review without writing; the daemon was never asked to write. */
+    fun dismissAppList() {
+        if (appList !is AppListState.Review) return
+        appList = AppListState.Idle
+        showMessage(context.getString(R.string.applist_cancelled))
+    }
+
+    private fun applyAppList(plan: AppListPlan, selected: List<AppListChangeKey>) {
+        if (busy) return
+        busy = true
+        appList = AppListState.Applying
+        scope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) { runtime.appListApply(plan, selected) }
+                showMessage(
+                    context.getString(
+                        R.string.applist_synced,
+                        result.inserted,
+                        result.updated,
+                        result.deleted,
+                    ),
+                )
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                showMessage(failure.message ?: context.getString(R.string.applist_needs_daemon))
+            } finally {
+                appList = AppListState.Idle
+                busy = false
+            }
+        }
     }
 
     private fun restoreDensity(previous: Int) {

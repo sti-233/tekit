@@ -12,11 +12,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,6 +40,8 @@ internal fun AppsScreen(
     busy: Boolean,
     onInstall: () -> Unit,
     onUninstall: (String) -> Unit,
+    onUpdateAppList: () -> Unit,
+    appList: AppListState,
 ) {
     val context = LocalContext.current
     val packages = snapshot.state.managedApps
@@ -78,6 +82,42 @@ internal fun AppsScreen(
                     Text(stringResource(R.string.apps_install))
                 }
             }
+        }
+        SectionCard(title = stringResource(R.string.applist_title)) {
+            Text(
+                text = stringResource(R.string.applist_summary_hint),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedButton(
+                onClick = onUpdateAppList,
+                enabled = connected && !busy && !appList.running,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (appList.running) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(Spacing.IconSmall),
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.Sync,
+                        contentDescription = null,
+                        modifier = Modifier.size(Spacing.IconSmall),
+                    )
+                }
+                Spacer(Modifier.width(Spacing.Small))
+                Text(
+                    stringResource(
+                        when (appList) {
+                            AppListState.Planning -> R.string.applist_planning
+                            AppListState.Applying -> R.string.applist_applying
+                            else -> R.string.applist_action
+                        },
+                    ),
+                )
+            }
+            snapshot.lastAppListMessage?.let { message -> Hint(message) }
         }
         if (packages.isEmpty()) {
             SectionCard(title = stringResource(R.string.apps_empty)) {

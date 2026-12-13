@@ -96,7 +96,8 @@ installed version and the daemon pid. Exit 0 requires every phase to pass. See
 
 - No on-device validation yet; the tests are JVM-only and every Gate 0 item in
   [docs/bootstrap.md](docs/bootstrap.md#gate-0-unverified) is open.
-- The MDM application-list plan/apply is implemented but has no UI call site.
+- The MDM application-list sync has an Apps-screen entry, change review and blocklist, but it is
+  not verified on a device.
 - R8 is off until a signed release APK is verified on a device.
 - Task thumbnails read `/data/system_ce/0/snapshots/<id>_reduced.jpg` unverified; icons are the
   fallback.
