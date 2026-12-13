@@ -2,7 +2,8 @@
 
 Current design of the rewritten tekit in `ng/`: one APK, one App process, one uid-1000
 `app_process` daemon, and a shell-side bootstrap helper. Contracts are in
-[contracts.md](contracts.md); install and boot-host details are in [bootstrap.md](bootstrap.md).
+[contracts.md](contracts.md); install and boot-host details are in [bootstrap.md](bootstrap.md);
+the real-device verification steps are in [gate0-checklist.md](gate0-checklist.md).
 
 ## Processes and roles
 
@@ -469,7 +470,8 @@ Toolchain: AGP 9.5.3, Kotlin 2.5.0, Gradle 9.9.3, `compileSdk 37` (`compileSdkMi
 ## Known limits
 
 - No on-device validation yet: `ng` has JVM unit tests only (no `androidTest`), and every Gate 0
-  probe in [bootstrap.md](bootstrap.md#gate-0-unverified) is still open.
+  probe in [bootstrap.md](bootstrap.md#gate-0-unverified) is still open; the executable steps are in
+  [gate0-checklist.md](gate0-checklist.md).
 - R8 stays off until a signed release APK is verified on a device; `app/proguard-rules.pro` holds
   the keep rules for that pass.
 - The task snapshot path `/data/system_ce/0/snapshots/<id>_reduced.jpg` is read directly and is

@@ -95,7 +95,8 @@ installed version and the daemon pid. Exit 0 requires every phase to pass. See
 ## Current limits
 
 - No on-device validation yet; the tests are JVM-only and every Gate 0 item in
-  [docs/bootstrap.md](docs/bootstrap.md#gate-0-unverified) is open.
+  [docs/bootstrap.md](docs/bootstrap.md#gate-0-unverified) is open. The executable verification
+  steps are in [docs/gate0-checklist.md](docs/gate0-checklist.md).
 - The MDM application-list sync has an Apps-screen entry, change review and blocklist, but it is
   not verified on a device.
 - R8 is off until a signed release APK is verified on a device.

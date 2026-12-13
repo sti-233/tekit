@@ -304,8 +304,9 @@ The page behavior is observed: it splits arguments on whitespace, does not expan
 `;` literally, shows output in a `Command result:` area, and may keep `start_btn1` on `END` after a
 run. The automator clicks an `END` button once to finish the running command, then enters the short
 text and clicks the button again; the page is only a launcher, never a result source. The rest of
-these assumptions have not been checked end to end on a real device.
-Results belong in uncommitted notes outside the release package.
+these assumptions have not been checked end to end on a real device. The executable steps, the
+commands and the pass criteria are in [gate0-checklist.md](gate0-checklist.md); results belong in
+uncommitted notes outside the release package.
 
 | Assumption | Where it matters |
 | --- | --- |
@@ -324,3 +325,4 @@ Results belong in uncommitted notes outside the release package.
 | `app-state.json` absence at process start reliably identifies a fresh install | When the appConfig applies |
 | `logcat -b all -v threadtime`, `dmesg`, `UsageStats` foreground events, recents and `getInitialDisplayDensity` behave as used | Logs, dock, display density |
 | `/data/system_ce/0/snapshots/<id>_reduced.jpg` is readable by uid 1000 | Dock thumbnails; icons are the fallback |
+| The OEM login provider answers, the App reaches `api.changyan.com` directly, and `mdm.appListPlan`/`mdm.appListApply` write the catalogue | The Apps screen's application-list sync |
